@@ -5,7 +5,7 @@ const pct = t => +(t / G.full * 100).toFixed(1) + '%';
 const newPerson = name => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, note: '', e: G.ex.map(() => null) });
 const APP_URL = 'https://akh200ford.github.io/scores-sheet/'; // the page people install from
 const DROID = /Android/.test(navigator.userAgent), IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), INSTALLED = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-let plan = null, queue = [], data = { g1: [], g2: [] }, list = [], cur = null, query = '', timer, scrollY0 = 0;
+let plan = null, queue = [], before = null, merged = [], data = { g1: [], g2: [] }, list = [], cur = null, query = '', timer, scrollY0 = 0;
 try {
   const d = JSON.parse((N ? N.load() : localStorage.getItem(KEY)) || '[]');
   data = Array.isArray(d) ? { g1: [], g2: d } : { g1: d.g1 || [], g2: d.g2 || [], at: d.at }; // the first version kept one list: group 2
@@ -50,7 +50,7 @@ function home() {
   ${list.length > 7 ? `<input id="q" type="search" placeholder="بحث بالاسم أو الرقم" aria-label="بحث" value="${esc(query)}">` : ''}
   <div id="rows">${rowsHtml()}</div>
   <p class="more"><button id="shareApp">${N ? 'إرسال ملف التطبيق (أندرويد)' : 'مشاركة رابط البرنامج'}</button>${N ? '<br><button id="shareUrl">مشاركة رابط البرنامج</button>' : ''}</p></main>
-  <nav><button class="sub" id="pick">دمج ملف</button>${list.length ? '<button class="main" id="xlsx">إرسال Excel</button>' : ''}</nav>
+  <nav><button class="sub" id="pick">دمج ملف</button>${list.length || data.g1.length || data.g2.length ? '<button class="main" id="xlsx">إرسال Excel</button>' : ''}</nav>
   <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>`;
 }
 function addNames(text) {
@@ -89,30 +89,36 @@ window.importBytes = async bytes => {
   try {
     queue = await readSheets(bytes);
     if (!queue.length) return say('الملف فاضي، ما فيه أسماء');
-    nextPlan();
+    data[gid] = list; before = { ...data }; merged = []; plan = null; nextPlan();
   } catch (e) { say('هذا الملف ليس كشف نقاط من هذا البرنامج'); }
 };
-function nextPlan() { // a file can hold both groups: they are merged one after the other
-  const { id, people, skipped } = queue.shift();
-  pickGroup(id); plan = { ...planMerge(list, people, newPerson), skipped }; mergeView(); scrollTo(0, 0);
+function nextPlan() { // a file can hold both groups: they are merged one after the other, skipping one with nothing new
+  while (queue.length) {
+    const { id, people, skipped } = queue.shift(); useGroup(id);
+    const p = { ...planMerge(data[id], people, newPerson), skipped };
+    if (!p.conflicts.length && !skipped && JSON.stringify(p.next) === JSON.stringify(data[id])) continue;
+    pickGroup(id); plan = p; mergeView(); return scrollTo(0, 0);
+  }
+  const old = before; plan = null; pickGroup(merged.length ? merged[merged.length - 1].id : old.at || gid); home(); scrollTo(0, 0);
+  if (!merged.length) return say(merged.cancelled ? 'لم يتم دمج شيء' : 'كل اللي في الملف موجود عندك');
+  say('تم الدمج: ' + merged.map(m => `${GROUPS[m.id].name}: ${m.added} جديد و${m.matched} مشترك`).join('، '), () => { const at = gid; data = { ...old }; useGroup(at); list = data[at]; cur = null; save(); home(); });
 }
 window.importB64 = s => importBytes(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
 function applyMerge() {
-  const old = list, { next, conflicts, added, matched } = plan;
+  const { next, conflicts, added, matched } = plan;
   conflicts.forEach(k => k.p.e[k.x] = k[k.pick]);
-  list = next; plan = null; query = ''; save(); if (queue.length) return nextPlan(); home(); scrollTo(0, 0);
-  say(`تم الدمج: ${added} جديد و${matched} مشترك`, () => { list = old; cur = null; save(); home(); });
+  list = next; plan = null; query = ''; save(); merged.push({ id: gid, added, matched }); nextPlan();
 }
 function shareApp() {
   if (N) return N.shareApp();
   if (navigator.share) navigator.share({ title: 'كشف النقاط', url: APP_URL }).catch(() => {});
   else say(APP_URL);
 }
-window.back = () => plan ? (plan = null, queue = [], home(), true) : cur ? (go(null), true) : false;
+window.back = () => plan ? (plan = null, merged.cancelled = true, nextPlan(), true) : cur ? (go(null), true) : false;
 
 function exportXlsx() {
-  const b = workbook(list), d = new Date(), z = n => String(n).padStart(2, '0');
-  const name = `كشف النقاط - ${G.name} ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.xlsx`;
+  data[gid] = list; const b = workbook(data), d = new Date(), z = n => String(n).padStart(2, '0');
+  const name = `كشف النقاط ${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}.xlsx`;
   let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192));
   if (N) N.share(name, btoa(s));
   else {

@@ -56,14 +56,18 @@ function zip(files) { // stored (uncompressed) zip
   return res;
 }
 
-function workbook(list) {
+/** One file with a tab for each group. data = {g1: [...], g2: [...]}; the group on screen is the tab that opens first. */
+function workbook(data) {
+  const now = gid, ids = Object.keys(GROUPS), sheets = {};
+  ids.forEach((id, i) => { useGroup(id); sheets[`xl/worksheets/sheet${i + 1}.xml`] = id === now ? sheetXml(data[id]) : sheetXml(data[id]).replace(' tabSelected="1"', ''); });
+  useGroup(now);
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006/', M = 'application/vnd.openxmlformats-officedocument.';
   return zip({
-    '[Content_Types].xml': `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${M}spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${M}spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${M}spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="${M}theme+xml"/></Types>`,
+    '[Content_Types].xml': `${X}<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${M}spreadsheetml.sheet.main+xml"/>${ids.map((id, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${M}spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="${M}spreadsheetml.styles+xml"/><Override PartName="/xl/theme/theme1.xml" ContentType="${M}theme+xml"/></Types>`,
     '_rels/.rels': `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
-    'xl/workbook.xml': `${X}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="${G.name}" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
-    'xl/_rels/workbook.xml.rels': `${X}<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${R}/theme" Target="theme/theme1.xml"/></Relationships>`,
-    'xl/worksheets/sheet1.xml': sheetXml(list), 'xl/styles.xml': TPL.styles, 'xl/theme/theme1.xml': TPL.theme
+    'xl/workbook.xml': `${X}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><bookViews><workbookView activeTab="${ids.indexOf(now)}"/></bookViews><sheets>${ids.map((id, i) => `<sheet name="${GROUPS[id].name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`,
+    'xl/_rels/workbook.xml.rels': `${X}<Relationships xmlns="${P}relationships">${ids.map((id, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId8" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId9" Type="${R}/theme" Target="theme/theme1.xml"/></Relationships>`,
+    ...sheets, 'xl/styles.xml': TPL.styles, 'xl/theme/theme1.xml': TPL.theme
   });
 }
 if (typeof module !== 'undefined') module.exports = { workbook, sheetXml, useGroup };
