@@ -3,8 +3,8 @@ const N = window.Android, KEY = 'scores-v1', app = document.getElementById('app'
 const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const pct = t => +(t / G.full * 100).toFixed(1) + '%';
 const newPerson = name => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, note: '', e: G.ex.map(() => null) });
-const APP_URL = 'https://akh200ford.github.io/scores-sheet/'; // the iPhone page
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), INSTALLED = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const APP_URL = 'https://akh200ford.github.io/scores-sheet/'; // the page people install from
+const DROID = /Android/.test(navigator.userAgent), IOS = /iPhone|iPad|iPod/.test(navigator.userAgent), INSTALLED = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 let plan = null, queue = [], data = { g1: [], g2: [] }, list = [], cur = null, query = '', timer, scrollY0 = 0;
 try {
   const d = JSON.parse((N ? N.load() : localStorage.getItem(KEY)) || '[]');
@@ -43,12 +43,13 @@ function home() {
   const counts = G.grades.map((g, i) => [g[0], done.filter(p => gradeIndex(total(p)) === i).length]).filter(c => c[1]);
   app.innerHTML = `<header><h1>كشف النقاط</h1>${list.length ? '<button id="clear">مسح القائمة</button>' : ''}</header><div class="groups" role="group" aria-label="المجموعة">${Object.entries(GROUPS).map(([k, g]) => `<button data-group="${k}" aria-pressed="${k === gid}">${g.name}<span>${g.ex.length} تمارين، من ${g.full}</span></button>`).join('')}</div><main>
   ${!N && IOS && !INSTALLED ? '<p class="hint">قبل ما تبدأ: من زر المشاركة في Safari اختر "إضافة إلى الشاشة الرئيسية"، وافتح البرنامج من الأيقونة. الدرجات اللي تدخلها هنا ما تنتقل للأيقونة.</p>' : ''}
+  ${!N && DROID && !INSTALLED ? '<p class="hint">عندك أندرويد؟ نزّل التطبيق وثبّته قبل ما تبدأ. إذا سألك التلفون، اسمح بالتثبيت من هذا المصدر.<a class="main get" href="ScoresApp.apk" download>تنزيل التطبيق</a></p>' : ''}
   ${list.length ? `<div class="sum"><div><b>${list.length}</b><span>العدد</span></div><div><b>${done.length}</b><span>المكتمل</span></div><div><b>${done.length ? +avg.toFixed(1) : '–'}</b><span>المتوسط من ${G.full}</span></div></div>` : ''}
   ${counts.length ? `<p class="grades">${counts.map(c => `${c[0]}: ${c[1]}`).join(' · ')}</p>` : ''}
   <form class="add" id="add"><input id="nameIn" placeholder="اسم المتدرب" autocomplete="off" enterkeyhint="done" aria-label="اسم المتدرب"><button class="main">إضافة</button></form>
   ${list.length > 7 ? `<input id="q" type="search" placeholder="بحث بالاسم أو الرقم" aria-label="بحث" value="${esc(query)}">` : ''}
   <div id="rows">${rowsHtml()}</div>
-  <p class="more"><button id="shareApp">${N ? 'مشاركة التطبيق للأندرويد' : 'مشاركة رابط البرنامج'}</button>${N ? '<br><button id="shareUrl">مشاركة رابط الآيفون</button>' : ''}</p></main>
+  <p class="more"><button id="shareApp">${N ? 'إرسال ملف التطبيق (أندرويد)' : 'مشاركة رابط البرنامج'}</button>${N ? '<br><button id="shareUrl">مشاركة رابط البرنامج</button>' : ''}</p></main>
   <nav><button class="sub" id="pick">دمج ملف</button>${list.length ? '<button class="main" id="xlsx">إرسال Excel</button>' : ''}</nav>
   <input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>`;
 }
@@ -134,7 +135,7 @@ app.addEventListener('click', ev => {
   else if (b.id === 'clear') { const old = list; list = []; query = ''; save(); home(); say('تم مسح الكشف', () => { list = [...old, ...list]; save(); cur ? person() : home(); }); }
   else if (b.id === 'xlsx') exportXlsx();
   else if (b.id === 'shareApp') shareApp();
-  else if (b.id === 'shareUrl') N.shareText(`كشف النقاط للآيفون: افتح الرابط في Safari، ومن زر المشاركة اختر "إضافة إلى الشاشة الرئيسية"\n${APP_URL}`);
+  else if (b.id === 'shareUrl') N.shareText(`برنامج كشف النقاط\n${APP_URL}\nآيفون: افتحه في Safari، ومن زر المشاركة اختر "إضافة إلى الشاشة الرئيسية".\nأندرويد: افتحه واضغط "تنزيل التطبيق".`);
   else if (b.id === 'pick') N ? N.pick() : document.getElementById('file').click();
   else if (b.id === 'mergeNo') back();
   else if (b.id === 'mergeYes') applyMerge();
