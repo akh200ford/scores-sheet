@@ -23,7 +23,8 @@ function sheetXml(list) {
   for (let i = 0; i < n; i++) {
     const p = list[i] || { name: '', note: '', e: G.ex.map(() => null) }, r = i + 5, any = entered(p) > 0, t = total(p);
     const val = { A: i + 1, [G.tot]: any ? t : '', ...(G.pct && { [G.pct]: any ? t / G.full : '' }) };
-    const txt = { C: p.name, [G.note]: p.note || '' };
+    const txt = { D: p.name, // column C stays free for the user
+      [G.note]: p.note || '' };
     G.ex.forEach((g, k) => { if (p.e[k]) g.cols.forEach((c, z) => val[c] = p.e[k][z]); val[g.sum] = exTotal(p.e[k], k); });
     G.marks.forEach((c, k) => val[c] = any && gradeIndex(t) === k ? '✓' : '');
     rows += pattern.replace('<row r="5"', `<row r="${r}"`).replace(/\b([A-Z]{1,2})5\b/g, (m, c) => c + r)

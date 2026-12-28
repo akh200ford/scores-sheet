@@ -33,9 +33,9 @@ async function readSheets(bytes) {
     }
     const id = Object.keys(GROUPS).find(k => GROUPS[k].ex.every(g => g.cols.every((c, z) => +cells[c + 4] === g.pts[z])));
     if (!id) continue; known = true;
-    const people = []; let skipped = 0;
+    const people = [], nameCol = cells.C1 === 'الاسم' ? 'C' : 'D'; let skipped = 0; // files made before version 1.4 have the name in C
     for (let r = 5; r <= last; r++) {
-      const p = { name: (cells['C' + r] || '').trim(), note: (cells[GROUPS[id].note + r] || '').trim(), e: [] };
+      const p = { name: (cells[nameCol + r] || '').trim(), note: (cells[GROUPS[id].note + r] || '').trim(), e: [] };
       for (const g of GROUPS[id].ex) {
         const raw = g.cols.map(c => cells[c + r]); if (raw.every(v => v === undefined)) { p.e.push(null); continue; }
         const h = raw.map(v => v === undefined ? 0 : Number(v)), ok = h.every(v => Number.isInteger(v) && v >= 0) && used(h) <= g.shots;
