@@ -31,10 +31,12 @@ async function readSheets(bytes) {
       const val = t === 'inlineStr' ? text(c) : !v ? '' : t === 's' ? shared[+v.textContent] || '' : v.textContent;
       if (val !== '') { cells[ref] = val; last = Math.max(last, +ref.replace(/\D/g, '')); }
     }
-    const id = Object.keys(GROUPS).find(k => GROUPS[k].ex.every(g => g.cols.every((c, z) => +cells[c + 4] === g.pts[z])));
+    // the points row ends the header; free rows above it move it down (it was row 4 before version 1.5)
+    let id, head = 3;
+    while (!id && ++head <= 30) id = Object.keys(GROUPS).find(k => GROUPS[k].ex.every(g => g.cols.every((c, z) => +cells[c + head] === g.pts[z])));
     if (!id) continue; known = true;
-    const people = [], nameCol = cells.C1 === 'الاسم' ? 'C' : 'D'; let skipped = 0; // files made before version 1.4 have the name in C
-    for (let r = 5; r <= last; r++) {
+    const people = [], nameCol = cells['C' + (head - 3)] === 'الاسم' ? 'C' : 'D'; let skipped = 0; // files made before version 1.4 have the name in C
+    for (let r = head + 1; r <= last; r++) {
       const p = { name: (cells[nameCol + r] || '').trim(), note: (cells[GROUPS[id].note + r] || '').trim(), e: [] };
       for (const g of GROUPS[id].ex) {
         const raw = g.cols.map(c => cells[c + r]); if (raw.every(v => v === undefined)) { p.e.push(null); continue; }

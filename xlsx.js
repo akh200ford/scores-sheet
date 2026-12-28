@@ -15,19 +15,21 @@ const total = p => p.e.reduce((s, e, x) => s + exTotal(e, x), 0);
 const entered = p => p.e.filter(Boolean).length;
 const gradeIndex = t => G.grades.findIndex(g => t >= g[1]);
 
+const FIRST = 9; // rows 1-4 are free for a title, 5-8 are the header
+const today = () => { const d = new Date(); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 864e5); };
 function sheetXml(list) {
-  const x = TPL[gid], a = x.indexOf('<row r="5"'), b = x.indexOf('</row>', a) + 6, end = x.indexOf('</sheetData>');
-  const pattern = x.slice(a, b), n = Math.max(list.length, 1), last = n + 4;
+  const x = TPL[gid], a = x.indexOf(`<row r="${FIRST}"`), b = x.indexOf('</row>', a) + 6, end = x.indexOf('</sheetData>');
+  const pattern = x.slice(a, b), n = Math.max(list.length, 1), last = n + FIRST - 1;
   const esc = t => t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   let rows = '';
   for (let i = 0; i < n; i++) {
-    const p = list[i] || { name: '', note: '', e: G.ex.map(() => null) }, r = i + 5, any = entered(p) > 0, t = total(p);
+    const p = list[i] || { name: '', note: '', e: G.ex.map(() => null) }, r = i + FIRST, any = entered(p) > 0, t = total(p);
     const val = { A: i + 1, [G.tot]: any ? t : '', ...(G.pct && { [G.pct]: any ? t / G.full : '' }) };
     const txt = { D: p.name, // column C stays free for the user
       [G.note]: p.note || '' };
     G.ex.forEach((g, k) => { if (p.e[k]) g.cols.forEach((c, z) => val[c] = p.e[k][z]); val[g.sum] = exTotal(p.e[k], k); });
     G.marks.forEach((c, k) => val[c] = any && gradeIndex(t) === k ? '✓' : '');
-    rows += pattern.replace('<row r="5"', `<row r="${r}"`).replace(/\b([A-Z]{1,2})5\b/g, (m, c) => c + r)
+    rows += pattern.replace(`<row r="${FIRST}"`, `<row r="${r}"`).replace(/\b([A-Z]{1,2})9\b/g, (m, c) => c + r)
       .replace(/<c r="([A-Z]+)\d+" s="(\d+)"[^>]*?(?:\/>|>(.*?)<\/c>)/g, (m, c, s, inner) => {
         const f = ((inner || '').match(/<f>.*?<\/f>/) || [''])[0], head = `<c r="${c}${r}" s="${s}"`;
         if (txt[c]) return `${head} t="inlineStr"><is><t xml:space="preserve">${esc(txt[c])}</t></is></c>`;
@@ -36,8 +38,8 @@ function sheetXml(list) {
         return v === undefined ? `${head}/>` : `${head}><v>${v}</v></c>`;
       });
   }
-  const tail = x.slice(end).replace(/(sqref="[A-Z]+5:[A-Z]+)84"/g, `$1${last}"`);
-  return (x.slice(0, a) + rows + tail).replace('<dimension ref="A1"/>', `<dimension ref="A1:${G.note}${last}"/>`);
+  const tail = x.slice(end).replace(/(sqref="[A-Z]+9:[A-Z]+)88"/g, `$1${last}"`);
+  return (x.slice(0, a) + rows + tail).replace('__DATE__', today()).replace('<dimension ref="A1"/>', `<dimension ref="A1:${G.note}${last}"/>`);
 }
 
 function zip(files) { // stored (uncompressed) zip
